@@ -241,12 +241,22 @@ class KVEngine:
         return math.ceil(remaining)
 
     def range_query(self, start: str, end: str) -> list[str]:
-        """Return all live keys within [start, end] sorted lexicographically."""
+        """Return all live keys within [start, end] sorted lexicographically.
+
+        An empty string ("") for start or end acts as an unbounded lower or upper limit.
+        """
         store = self._active_store()
         matched: list[str] = []
         for key in store.keys():
-            if self._get_live_entry(store, key) is not None and start <= key <= end:
+            # Skip expired keys before evaluating lexicographical bounds.
+            if self._get_live_entry(store, key) is None:
+                continue
+            # Empty start means no lower bound; empty end means no upper bound.
+            lower_ok = start == "" or key >= start
+            upper_ok = end == "" or key <= end
+            if lower_ok and upper_ok:
                 matched.append(key)
+        # Sort matching keys alphabetically for deterministic output order.
         matched.sort()
         return matched
 
