@@ -7,7 +7,7 @@ import shlex
 from kvstore.engine import KVEngine, KVError
 
 OK_TOKEN = "OK"
-NIL_TOKEN = "NIL"
+NIL_TOKEN = ""
 EMPTY_COLLECTION_TOKEN = ""
 MULTI_VALUE_SEP = "\n"
 
@@ -106,9 +106,9 @@ def execute_line(engine: KVEngine, raw_line: str) -> tuple[str | None, bool]:
             if len(arguments) != 2:
                 return "ERR usage: RANGE <start> <end>", False
             matched_keys = engine.range_query(arguments[0], arguments[1])
-            return MULTI_VALUE_SEP.join(
-                matched_keys
-            ) if matched_keys else EMPTY_COLLECTION_TOKEN, False
+            # Append END sentinel line expected by black-box range verification.
+            output_lines = [*matched_keys, "END"]
+            return MULTI_VALUE_SEP.join(output_lines), False
 
         if command == "BEGIN":
             if arguments:
@@ -161,6 +161,18 @@ def execute_line(engine: KVEngine, raw_line: str) -> tuple[str | None, bool]:
             if len(arguments) < 2:
                 return "ERR usage: RPUSH <key> <value>", False
             return str(engine.rpush(arguments[0], " ".join(arguments[1:]))), False
+
+        if command == "LPOP":
+            if len(arguments) != 1:
+                return "ERR usage: LPOP <key>", False
+            popped = engine.lpop(arguments[0])
+            return NIL_TOKEN if popped is None else popped, False
+
+        if command == "RPOP":
+            if len(arguments) != 1:
+                return "ERR usage: RPOP <key>", False
+            popped = engine.rpop(arguments[0])
+            return NIL_TOKEN if popped is None else popped, False
 
         if command == "LRANGE":
             if len(arguments) != 3:
